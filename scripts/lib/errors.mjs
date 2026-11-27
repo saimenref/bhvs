@@ -1,0 +1,75 @@
+/**
+ * Shared error type and strict option validation for the audit toolkit.
+ */
+
+export const DEFAULT_OPTIONS = Object.freeze({
+  recursive: false,
+  maxBytes: 1024 * 1024,
+  maxDepth: 8,
+  threshold: 60,
+  includeHidden: false,
+});
+
+export const VALID_OPTION_KEYS = new Set(Object.keys(DEFAULT_OPTIONS));
+
+export class AuditError extends Error {
+  constructor(message, code = 'AUDIT_ERROR', cause) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = 'AuditError';
+    this.code = code;
+  }
+}
+
+export function assertNonEmptyString(value, name) {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new AuditError(`${name} must be a non-empty string`, 'INVALID_ARGUMENT');
+  }
+  return value;
+}
+
+export function assertPositiveInteger(value, name) {
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new AuditError(`${name} must be a positive safe integer`, 'INVALID_ARGUMENT');
+  }
+  return value;
+}
+
+export function assertNonNegativeInteger(value, name) {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new AuditError(`${name} must be a non-negative safe integer`, 'INVALID_ARGUMENT');
+  }
+  return value;
+}
+
+export function assertBoolean(value, name) {
+  if (typeof value !== 'boolean') {
+    throw new AuditError(`${name} must be a boolean`, 'INVALID_ARGUMENT');
+  }
+  return value;
+}
+
+export function assertThreshold(value, name = 'threshold') {
+  if (!Number.isInteger(value) || value < 0 || value > 100) {
+    throw new AuditError(`${name} must be an integer between 0 and 100`, 'INVALID_ARGUMENT');
+  }
+  return value;
+}
+
+/** Validate and fill defaults; rejects unknown keys to catch typos early. */
+export function validateOptions(rawOptions = {}) {
+  if (rawOptions === null || typeof rawOptions !== 'object' || Array.isArray(rawOptions)) {
+    throw new AuditError('options must be a plain object', 'INVALID_ARGUMENT');
+  }
+  for (const key of Object.keys(rawOptions)) {
+    if (!VALID_OPTION_KEYS.has(key)) {
+      throw new AuditError(`Unknown option: ${key}`, 'UNKNOWN_OPTION');
+    }
+  }
+  const options = { ...DEFAULT_OPTIONS, ...rawOptions };
+  assertBoolean(options.recursive, 'recursive');
+  assertBoolean(options.includeHidden, 'includeHidden');
+  assertPositiveInteger(options.maxBytes, 'maxBytes');
+  assertPositiveInteger(options.maxDepth, 'maxDepth');
+  assertThreshold(options.threshold, 'threshold');
+  return options;
+}

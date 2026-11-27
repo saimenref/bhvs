@@ -1,0 +1,24 @@
+{
+  "name": "bhvs-corpus-auditor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Markdown corpus risk auditor with obfuscation-resistant normalization",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test",
+    "audit": "node src/cli.mjs --dir .",
+    "audit:json": "node src/cli.mjs --dir . --json"
+  },
+  "exports": {
+    ".": "./src/audit.mjs",
+    "./cli": "./src/cli.mjs"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "CHANGELOG.md"
+  ]
+}

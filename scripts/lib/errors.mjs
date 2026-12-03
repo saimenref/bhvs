@@ -1,6 +1,15 @@
 /**
- * Shared error type and strict option validation for the audit toolkit.
+ * Shared error type, exit-code catalog, and strict option validation
+ * for the Markdown hygiene audit toolkit.
  */
+
+/** Exit codes promised by the CLI contract. */
+export const EXIT_CODES = Object.freeze({
+  OK: 0,
+  INVALID_ARGUMENT: 1,
+  AUDIT_FAILED: 2,
+  RUNTIME_ERROR: 3,
+});
 
 export const DEFAULT_OPTIONS = Object.freeze({
   recursive: false,

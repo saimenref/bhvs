@@ -71,6 +71,31 @@ export function assertIntegerInRange(value, name, min, max) {
   return value;
 }
 
+export function assertThreshold(value, name = 'threshold') {
+  return assertIntegerInRange(
+    value,
+    name,
+    OPTION_BOUNDS.threshold.min,
+    OPTION_BOUNDS.threshold.max,
+  );
+}
+
+/**
+ * Parse a CLI integer argument strictly: only plain decimal digits (optionally
+ * signed) are accepted, so `1e3`, `0x10`, `1.5`, `Infinity`, and `12abc` are
+ * rejected before conversion.
+ */
+export function parseIntegerArg(raw, flag, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
+  if (raw === undefined || raw === null || typeof raw !== 'string') {
+    throw new AuditError(`Missing value for ${flag}`, 'INVALID_ARGUMENT');
+  }
+  if (!/^[+-]?\d+$/u.test(raw.trim())) {
+    throw new AuditError(`Invalid value for ${flag}: ${raw}`, 'INVALID_ARGUMENT');
+  }
+  const value = Number(raw.trim());
+  return assertIntegerInRange(value, flag, min, max);
+}
+
 /** Validate and fill defaults; rejects unknown keys to catch typos early. */
 export function validateOptions(rawOptions = {}) {
   if (rawOptions === null || typeof rawOptions !== 'object' || Array.isArray(rawOptions)) {
@@ -84,8 +109,8 @@ export function validateOptions(rawOptions = {}) {
   const options = { ...DEFAULT_OPTIONS, ...rawOptions };
   assertBoolean(options.recursive, 'recursive');
   assertBoolean(options.includeHidden, 'includeHidden');
-  assertPositiveInteger(options.maxBytes, 'maxBytes');
-  assertPositiveInteger(options.maxDepth, 'maxDepth');
+  assertIntegerInRange(options.maxBytes, 'maxBytes', OPTION_BOUNDS.maxBytes.min, OPTION_BOUNDS.maxBytes.max);
+  assertIntegerInRange(options.maxDepth, 'maxDepth', OPTION_BOUNDS.maxDepth.min, OPTION_BOUNDS.maxDepth.max);
   assertThreshold(options.threshold, 'threshold');
   return options;
 }

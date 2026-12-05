@@ -19,6 +19,13 @@ export const DEFAULT_OPTIONS = Object.freeze({
   includeHidden: false,
 });
 
+export const OPTION_BOUNDS = Object.freeze({
+  maxBytes: Object.freeze({ min: 1, max: 100_000_000 }),
+  maxDepth: Object.freeze({ min: 0, max: 64 }),
+  threshold: Object.freeze({ min: 0, max: 100 }),
+  top: Object.freeze({ min: 0, max: 100_000 }),
+});
+
 export const VALID_OPTION_KEYS = new Set(Object.keys(DEFAULT_OPTIONS));
 
 export class AuditError extends Error {
@@ -57,9 +64,9 @@ export function assertBoolean(value, name) {
   return value;
 }
 
-export function assertThreshold(value, name = 'threshold') {
-  if (!Number.isInteger(value) || value < 0 || value > 100) {
-    throw new AuditError(`${name} must be an integer between 0 and 100`, 'INVALID_ARGUMENT');
+export function assertIntegerInRange(value, name, min, max) {
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new AuditError(`${name} must be an integer between ${min} and ${max}`, 'INVALID_ARGUMENT');
   }
   return value;
 }

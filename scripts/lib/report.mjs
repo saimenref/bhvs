@@ -2,7 +2,7 @@
  * Aggregation and rendering of audit results (text and JSON).
  */
 
-import { AuditError, assertPositiveInteger } from './errors.mjs';
+import { AuditError, OPTION_BOUNDS, assertIntegerInRange } from './errors.mjs';
 
 /** Aggregate corpus-wide statistics from analyzed documents. */
 export function buildSummary(files = []) {
@@ -28,6 +28,29 @@ export function buildSummary(files = []) {
     uniqueDomains: [...domains].sort((a, b) => a.localeCompare(b, 'en')),
     bySeverity,
     indicatorCounts,
+  };
+}
+
+/**
+ * Parse a report option bag strictly, rejecting unknown keys and invalid bounds.
+ */
+export function validateReportOptions(options = {}) {
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    throw new AuditError('report options must be a plain object', 'INVALID_ARGUMENT');
+  }
+  for (const key of Object.keys(options)) {
+    if (key !== 'top') {
+      throw new AuditError(`Unknown report option: ${key}`, 'UNKNOWN_OPTION');
+    }
+  }
+  const top = options.top ?? 0;
+  return {
+    top: assertIntegerInRange(
+      top,
+      'top',
+      OPTION_BOUNDS.top.min,
+      OPTION_BOUNDS.top.max,
+    ),
   };
 }
 

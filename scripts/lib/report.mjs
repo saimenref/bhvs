@@ -62,8 +62,7 @@ export function formatReport(report, format = 'text', options = {}) {
   if (!report || typeof report !== 'object' || !Array.isArray(report.files)) {
     throw new AuditError('report must be an object with a files array', 'INVALID_ARGUMENT');
   }
-  const top = options.top ?? 0;
-  if (top !== 0) assertPositiveInteger(top, 'top');
+  const { top } = validateReportOptions(options);
   if (format === 'json') return `${JSON.stringify(report, null, 2)}\n`;
 
   const summary = report.summary ?? buildSummary(report.files);

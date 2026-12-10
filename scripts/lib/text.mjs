@@ -4,16 +4,24 @@
  * Promotional documents frequently disguise domains with Unicode mathematical
  * alphanumerics, fullwidth glyphs, and zero-width/combining marks. Normalizing
  * with NFKC and stripping invisible marks makes detection deterministic.
+ *
+ * Every indicator pattern used by the analyzer is declared here so the scoring
+ * model can be audited by reading a single catalog of regular expressions.
  */
 
 import { AuditError } from './errors.mjs';
 
+/** Invisible / combining marks that can be inserted inside words or URLs. */
 export const INVISIBLE_CHARS = /[\u00AD\u0300-\u036F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/gu;
 export const INVISIBLE_CHAR = new RegExp(INVISIBLE_CHARS.source, 'u');
+
+/** Mathematical alphanumeric symbols and fullwidth letters/digits. */
 export const OBFUSCATED_ALPHABET = /[\u{1D400}-\u{1D7FF}\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]/u;
 
+/** Domain-like hostnames with common (including abuse-prone) TLDs. */
 export const DOMAIN_PATTERN = /(?:https?:\/\/)?(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.(?:cc|vip|com|net|org|top|xyz|io|co|cn)\b/gi;
 
+/** Promotional / gambling recruitment vocabulary (Chinese corpus). */
 export const PROMOTIONAL_TERMS = Object.freeze([
   '导师', '带赚', '必中', '包赔', '上岸', '首存', '返利', '代理返佣',
   '开户', '注册即', '存款', '赔率', '计划群', '彩票',

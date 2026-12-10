@@ -119,8 +119,8 @@ export function severityOf(score) {
   if (!Number.isFinite(score) || score < 0 || score > MAX_RISK_SCORE) {
     throw new AuditError('score must be a finite number between 0 and 100', 'INVALID_ARGUMENT');
   }
-  if (score >= 80) return 'high';
-  if (score >= 40) return 'medium';
+  if (score >= SEVERITY_BANDS.high) return 'high';
+  if (score >= SEVERITY_BANDS.medium) return 'medium';
   return 'low';
 }
 
@@ -143,44 +143,38 @@ export function analyzeDocument(content, filename = 'untitled.md', options = {})
   const lines = content.split(/\r?\n/u);
   const nonEmptyLines = lines.map((line) => line.trim()).filter((line) => line.length > 0);
 
-  const seenLines = new Set();
-  let duplicateLines = 0;
-  for (const line of nonEmptyLines) {
-    if (seenLines.has(line)) duplicateLines += 1;
-    else seenLines.add(line);
-  }
-
   const links = [...normalized.matchAll(MARKDOWN_LINK)].map((match) => match[1]);
   const externalImageLinks = links.filter((url) => IMAGE_HOST.test(url)).length;
   const headings = [...content.matchAll(HEADING)].map((match) => match[1].trim());
   const domains = extractDomains(normalized);
 
   const invisibleCount = countMatches(content, INVISIBLE_CHAR);
-  const hasObfuscatedAlphabet = OBFUSCATED_ALPHABET.test(content);
-  const hasObfuscatedUrls = (invisibleCount > 0 || hasObfuscatedAlphabet) && domains.length > 0;
-
-  const termHits = PROMOTIONAL_TERMS.reduce(
-    (total, term) => total + normalized.split(term).length - 1,
-    0,
-  );
-  const uniqueTerms = PROMOTIONAL_TERMS.filter((term) => normalized.includes(term)).length;
+  const obfuscatedAlphabetCount = countMatches(content, OBFUSCATED_ALPHABET);
+  const promotional = countPromotionalTerms(normalized);
   const claimHits = countMatches(normalized, MARKETING_CLAIMS);
+  const duplicateLines = countDuplicateLines(content);
+
+  // Evidence bag shared by computeIndicatorWeight, in INDICATOR_SPECS order.
+  const evidence = {
+    'obfuscated-urls': { count: invisibleCount + obfuscatedAlphabetCount, hasDomain: domains.length > 0 },
+    'promotional-terms': { count: promotional.hits, distinct: promotional.distinct },
+    'guarantee-claims': { count: claimHits },
+    'external-image-links': { count: externalImageLinks },
+    'duplicate-lines': { count: duplicateLines },
+  };
 
   const indicatorScores = [];
-  if (hasObfuscatedUrls) {
-    indicatorScores.push({ id: 'obfuscated-urls', count: invisibleCount + Number(hasObfuscatedAlphabet), weight: INDICATOR_WEIGHTS['obfuscated-urls'] });
-  }
-  if (uniqueTerms >= 3) {
-    indicatorScores.push({ id: 'promotional-terms', count: termHits, weight: Math.min(INDICATOR_WEIGHTS['promotional-terms'], 8 + uniqueTerms) });
-  }
-  if (claimHits > 0) {
-    indicatorScores.push({ id: 'guarantee-claims', count: claimHits, weight: Math.min(INDICATOR_WEIGHTS['guarantee-claims'], claimHits * 5) });
-  }
-  if (externalImageLinks > 0) {
-    indicatorScores.push({ id: 'external-image-links', count: externalImageLinks, weight: INDICATOR_WEIGHTS['external-image-links'] });
-  }
-  if (duplicateLines >= 3) {
-    indicatorScores.push({ id: 'duplicate-lines', count: duplicateLines, weight: INDICATOR_WEIGHTS['duplicate-lines'] });
+  for (const spec of INDICATOR_SPECS) {
+    const weight = computeIndicatorWeight(spec.id, evidence[spec.id]);
+    if (weight > 0) {
+      indicatorScores.push({
+        id: spec.id,
+        label: spec.label,
+        count: evidence[spec.id].count,
+        weight,
+        maxWeight: spec.maxWeight,
+      });
+    }
   }
 
   const riskScore = Math.min(

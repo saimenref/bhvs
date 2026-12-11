@@ -27,10 +27,14 @@ export const PROMOTIONAL_TERMS = Object.freeze([
   '开户', '注册即', '存款', '赔率', '计划群', '彩票',
 ]);
 
+/** Explicit guarantee or win-rate claims. */
 export const MARKETING_CLAIMS = /必中|包赔|稳赚|轻松上岸|胜率\s*\d+\s*%|存款\d+送/gu;
 
+/** Markdown inline link/image syntax, capturing the destination URL. */
 export const MARKDOWN_LINK = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu;
 export const HEADING = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/gmu;
+
+/** Remote image hosting domains frequently used for spam banners. */
 export const IMAGE_HOST = /^https?:\/\/(?:i\.)?postimg\.(?:cc|org)/iu;
 
 /** Fold compatibility characters to ASCII and remove invisible obfuscation marks. */
@@ -61,4 +65,37 @@ export function extractDomains(normalizedText) {
     if (host.length > 0) domains.add(host);
   }
   return [...domains].sort((a, b) => a.localeCompare(b, 'en'));
+}
+
+/** Count repeated non-empty trimmed lines beyond their first occurrence. */
+export function countDuplicateLines(content) {
+  if (typeof content !== 'string') {
+    throw new AuditError('content must be a string', 'INVALID_ARGUMENT');
+  }
+  const seen = new Set();
+  let duplicates = 0;
+  for (const line of content.split(/\r?\n/u)) {
+    const trimmed = line.trim();
+    if (trimmed.length === 0) continue;
+    if (seen.has(trimmed)) duplicates += 1;
+    else seen.add(trimmed);
+  }
+  return duplicates;
+}
+
+/** Count occurrences of each promotional term and return total hits + distinct terms. */
+export function countPromotionalTerms(normalizedText) {
+  if (typeof normalizedText !== 'string') {
+    throw new AuditError('normalizedText must be a string', 'INVALID_ARGUMENT');
+  }
+  let hits = 0;
+  const matched = [];
+  for (const term of PROMOTIONAL_TERMS) {
+    const occurrences = normalizedText.split(term).length - 1;
+    if (occurrences > 0) {
+      hits += occurrences;
+      matched.push(term);
+    }
+  }
+  return { hits, distinct: matched.length, matched };
 }

@@ -13,7 +13,15 @@ import {
   assertPositiveInteger,
   assertThreshold,
 } from './lib/errors.mjs';
-import { analyzeDocument, severityOf, INDICATOR_WEIGHTS } from './lib/analyzer.mjs';
+import {
+  analyzeDocument,
+  severityOf,
+  computeIndicatorWeight,
+  INDICATOR_SPECS,
+  INDICATOR_WEIGHTS,
+  MAX_RISK_SCORE,
+  SEVERITY_BANDS,
+} from './lib/analyzer.mjs';
 import { auditDirectory, collectMarkdownFiles } from './lib/files.mjs';
 import { buildSummary, formatReport } from './lib/report.mjs';
 import {

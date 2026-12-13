@@ -36,14 +36,17 @@ import {
   PROMOTIONAL_TERMS,
   countMatches,
   extractDomains,
-  validateOptions,
   normalizeForScan,
 } from './lib/text.mjs';
 
 export {
   AuditError,
   DEFAULT_OPTIONS,
+  INDICATOR_SPECS,
   INDICATOR_WEIGHTS,
+  MAX_RISK_SCORE,
+  SEVERITY_BANDS,
+  computeIndicatorWeight,
   DOMAIN_PATTERN,
   HEADING,
   IMAGE_HOST,
@@ -62,7 +65,6 @@ export {
   formatReport,
   normalizeForScan,
   severityOf,
-  validateOptions,
 };
 
 const HELP_TEXT = [

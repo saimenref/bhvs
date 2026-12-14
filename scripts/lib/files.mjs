@@ -1,12 +1,53 @@
 /**
- * Filesystem traversal and per-file error isolation for directory audits.
+ * Guarded filesystem traversal and per-path error isolation for directory audits.
+ *
+ * Guardrails:
+ *  - never follows symlinks (files or directories) and never escapes the root
+ *  - per-file `maxBytes` limit enforced by `stat` before reading content into memory
+ *  - `maxDepth` bounds recursion depth; directories beyond it are reported as
+ *    `DEPTH_EXCEEDED` so truncation is visible instead of silent
+ *  - hidden dotfiles/dot-directories are skipped unless `includeHidden` is set;
+ *    `.git` and `node_modules` are always pruned to avoid crawling VCS/deps
+ *  - unreadable files and directories are collected as structured errors so one
+ *    bad path never aborts the whole corpus audit
+ *  - `maxFiles` caps collected documents for programmatic callers
  */
 
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { AuditError, assertNonEmptyString, validateOptions } from './errors.mjs';
+import {
+  AuditError,
+  FILE_ERROR_CODES,
+  assertNonEmptyString,
+  fsErrorCode,
+  validateOptions,
+} from './errors.mjs';
 import { analyzeDocument } from './analyzer.mjs';
 import { buildSummary } from './report.mjs';
+
+const ALWAYS_SKIP_DIRS = new Set(['.git', 'node_modules']);
+const MARKDOWN_EXT = '.md';
+const DEFAULT_MAX_FILES = 10_000;
+
+function isHidden(name) {
+  return name.startsWith('.');
+}
+
+function isMarkdown(name) {
+  return name.toLowerCase().endsWith(MARKDOWN_EXT);
+}
+
+function relativePath(root, target) {
+  return path.relative(root, target).split(path.sep).join('/');
+}
+
+function makeError(file, code, message, cause) {
+  return {
+    file,
+    code,
+    message: cause instanceof Error ? `${message}: ${cause.message}` : message,
+  };
+}
 
 async function ensureDirectory(targetPath) {
   try {

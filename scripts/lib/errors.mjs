@@ -17,6 +17,7 @@ export const DEFAULT_OPTIONS = Object.freeze({
   maxDepth: 8,
   threshold: 60,
   includeHidden: false,
+  maxFiles: 10_000,
 });
 
 export const OPTION_BOUNDS = Object.freeze({
@@ -24,6 +25,17 @@ export const OPTION_BOUNDS = Object.freeze({
   maxDepth: Object.freeze({ min: 0, max: 64 }),
   threshold: Object.freeze({ min: 0, max: 100 }),
   top: Object.freeze({ min: 0, max: 100_000 }),
+  maxFiles: Object.freeze({ min: 1, max: 1_000_000 }),
+});
+
+/** Error codes used by guarded filesystem traversal. */
+export const FILE_ERROR_CODES = Object.freeze({
+  NOT_FOUND: 'NOT_FOUND',
+  ACCESS_DENIED: 'ACCESS_DENIED',
+  FILE_TOO_LARGE: 'FILE_TOO_LARGE',
+  DEPTH_EXCEEDED: 'DEPTH_EXCEEDED',
+  MAX_FILES_EXCEEDED: 'MAX_FILES_EXCEEDED',
+  READ_ERROR: 'READ_ERROR',
 });
 
 export const VALID_OPTION_KEYS = new Set(Object.keys(DEFAULT_OPTIONS));
@@ -34,6 +46,18 @@ export class AuditError extends Error {
     this.name = 'AuditError';
     this.code = code;
   }
+}
+
+/** Convert an arbitrary fs error into a stable AuditError code. */
+export function fsErrorCode(error) {
+  if (error instanceof AuditError) return error.code;
+  const code = error?.code;
+  if (code === 'ENOENT' || code === 'ENOTDIR') return FILE_ERROR_CODES.NOT_FOUND;
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EISDIR') {
+    return FILE_ERROR_CODES.ACCESS_DENIED;
+  }
+  if (code === 'ELOOP' || code === 'ENAMETOOLONG') return FILE_ERROR_CODES.ACCESS_DENIED;
+  return FILE_ERROR_CODES.READ_ERROR;
 }
 
 export function assertNonEmptyString(value, name) {
@@ -112,5 +136,6 @@ export function validateOptions(rawOptions = {}) {
   assertIntegerInRange(options.maxBytes, 'maxBytes', OPTION_BOUNDS.maxBytes.min, OPTION_BOUNDS.maxBytes.max);
   assertIntegerInRange(options.maxDepth, 'maxDepth', OPTION_BOUNDS.maxDepth.min, OPTION_BOUNDS.maxDepth.max);
   assertThreshold(options.threshold, 'threshold');
+  assertIntegerInRange(options.maxFiles, 'maxFiles', OPTION_BOUNDS.maxFiles.min, OPTION_BOUNDS.maxFiles.max);
   return options;
 }

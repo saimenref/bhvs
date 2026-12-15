@@ -50,35 +50,74 @@ function makeError(file, code, message, cause) {
 }
 
 async function ensureDirectory(targetPath) {
+  let info;
   try {
-    const info = await stat(targetPath);
-    if (!info.isDirectory()) {
-      throw new AuditError(`Not a directory: ${targetPath}`, 'NOT_FOUND');
-    }
+    info = await stat(targetPath);
   } catch (error) {
-    if (error instanceof AuditError) throw error;
-    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
-      throw new AuditError(`Directory does not exist: ${targetPath}`, 'NOT_FOUND', error);
-    }
-    throw new AuditError(`Cannot access directory: ${targetPath}`, 'ACCESS_DENIED', error);
+    const code = fsErrorCode(error);
+    throw new AuditError(
+      code === FILE_ERROR_CODES.NOT_FOUND
+        ? `Directory does not exist: ${targetPath}`
+        : `Cannot access directory: ${targetPath}`,
+      code,
+      error,
+    );
+  }
+  if (!info.isDirectory()) {
+    throw new AuditError(`Not a directory: ${targetPath}`, FILE_ERROR_CODES.NOT_FOUND);
   }
 }
 
-/** Collect Markdown files without following symlinks or escaping root. */
-export async function collectMarkdownFiles(root, options = {}) {
+/**
+ * Collect Markdown file paths without following symlinks or escaping `root`.
+ *
+ * Returns `{ files, errors, truncatedByDepth }` — the `files` array is kept for
+ * backwards compatibility with callers expecting a plain list, along with
+ * `errors` (non-enumerable-style sibling metadata) so guardrail violations are
+ * observable. `collectMarkdownFiles` resolves to the array of paths; use
+ * `collectMarkdownEntries` for the full structured result.
+ */
+export async function collectMarkdownEntries(root, options = {}) {
   assertNonEmptyString(root, 'root');
   const opts = validateOptions(options);
+  const maxFiles = opts.maxFiles ?? DEFAULT_MAX_FILES;
   const resolvedRoot = path.resolve(root);
   await ensureDirectory(resolvedRoot);
 
+  let realRoot;
+  try {
+    realRoot = await realpath(resolvedRoot);
+  } catch (error) {
+    throw new AuditError(`Cannot resolve directory: ${resolvedRoot}`, fsErrorCode(error), error);
+  }
+
   const files = [];
-  async function walk(dir, depth) {
-    if (depth > opts.maxDepth) return;
+  const errors = [];
+  const visited = new Set([realRoot]);
+  let depthLimitHit = false;
+
+  async function walk(dir, depth, relDir) {
+    if (depth > opts.maxDepth) {
+      depthLimitHit = true;
+      errors.push(makeError(
+        relDir,
+        FILE_ERROR_CODES.DEPTH_EXCEEDED,
+        `Directory exceeds maxDepth (${opts.maxDepth})`,
+      ));
+      return;
+    }
+
     let entries;
     try {
       entries = await readdir(dir, { withFileTypes: true });
     } catch (error) {
-      throw new AuditError(`Cannot read directory: ${dir}`, 'ACCESS_DENIED', error);
+      errors.push(makeError(
+        relDir || '.',
+        fsErrorCode(error),
+        `Cannot read directory: ${relDir || '.'}`,
+        error,
+      ));
+      return;
     }
     entries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
     for (const entry of entries) {

@@ -120,32 +120,90 @@ export async function collectMarkdownEntries(root, options = {}) {
       return;
     }
     entries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+
     for (const entry of entries) {
-      if (entry.isSymbolicLink()) continue;
-      if (!opts.includeHidden && entry.name.startsWith('.')) continue;
+      if (files.length >= maxFiles) break;
+      const rel = relDir ? `${relDir}/${entry.name}` : entry.name;
       const fullPath = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (opts.recursive) await walk(fullPath, depth + 1);
-      } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
+
+      // Re-check with lstat: dirent flags can be stale on some platforms and
+      // a race may replace an entry between readdir and lstat.
+      let info;
+      try {
+        info = await lstat(fullPath);
+      } catch (error) {
+        errors.push(makeError(rel, fsErrorCode(error), `Cannot stat path: ${rel}`, error));
+        continue;
+      }
+
+      if (info.isSymbolicLink()) continue;
+      if (!opts.includeHidden && isHidden(entry.name)) continue;
+
+      if (info.isDirectory()) {
+        if (ALWAYS_SKIP_DIRS.has(entry.name)) continue;
+        if (!opts.recursive) continue;
+        if (depth >= opts.maxDepth) {
+          depthLimitHit = true;
+          errors.push(makeError(
+            rel,
+            FILE_ERROR_CODES.DEPTH_EXCEEDED,
+            `Directory exceeds maxDepth (${opts.maxDepth})`,
+          ));
+          continue;
+        }
+        let realChild;
+        try {
+          realChild = await realpath(fullPath);
+        } catch (error) {
+          errors.push(makeError(rel, fsErrorCode(error), `Cannot resolve directory: ${rel}`, error));
+          continue;
+        }
+        if (visited.has(realChild)) continue;
+        visited.add(realChild);
+        await walk(fullPath, depth + 1, rel);
+      } else if (info.isFile() && isMarkdown(entry.name)) {
+        if (info.size > opts.maxBytes) {
+          errors.push(makeError(
+            rel,
+            FILE_ERROR_CODES.FILE_TOO_LARGE,
+            `File exceeds maxBytes (${info.size} > ${opts.maxBytes})`,
+          ));
+          continue;
+        }
         files.push(fullPath);
       }
     }
   }
-  await walk(resolvedRoot, 0);
+
+  await walk(resolvedRoot, 0, '');
+  if (files.length >= maxFiles) {
+    errors.push(makeError(
+      '.',
+      FILE_ERROR_CODES.MAX_FILES_EXCEEDED,
+      `Collection stopped at maxFiles (${maxFiles})`,
+    ));
+  }
+
+  return { root: resolvedRoot, files, errors, depthLimitHit, options: opts };
+}
+
+/** Collect Markdown files without following symlinks or escaping root. */
+export async function collectMarkdownFiles(root, options = {}) {
+  const { files } = await collectMarkdownEntries(root, options);
   return files;
 }
 
-/** Audit a directory; individual read/size failures become report errors. */
+/** Audit a directory; individual read/size/permission failures become report errors. */
 export async function auditDirectory(root, options = {}) {
   assertNonEmptyString(root, 'root');
   const opts = validateOptions(options);
-  const resolvedRoot = path.resolve(root);
-  const files = await collectMarkdownFiles(resolvedRoot, opts);
+  const collected = await collectMarkdownEntries(root, opts);
+  const resolvedRoot = collected.root;
   const results = [];
-  const errors = [];
+  const errors = [...collected.errors];
 
-  for (const filePath of files) {
-    const relative = path.relative(resolvedRoot, filePath).split(path.sep).join('/');
+  for (const filePath of collected.files) {
+    const rel = relativePath(resolvedRoot, filePath);
     try {
       const raw = await readFile(filePath, 'utf8');
       results.push(analyzeDocument(raw, relative, opts));

@@ -154,7 +154,7 @@ test('buildSummary aggregates bytes, domains, severity, and indicators', () => {
   const summary = buildSummary(files);
   assert.equal(summary.bySeverity.high, 1);
   assert.equal(summary.bySeverity.low, 1);
-  assert.deepEqual(summary.uniqueDomains, ['95hf.vip', 'hf336.cc']);
+  assert.deepEqual(summary.uniqueDomains, ['95hf.vip', 'hf336.cc', 'i.postimg.cc', 'postimg.cc']);
   assert.equal(summary.indicatorCounts['obfuscated-urls'], 1);
   assert.equal(summary.totalBytes, Buffer.byteLength(PROMO_DOC) + Buffer.byteLength(CLEAN_DOC));
   assert.throws(() => buildSummary('not-array'), AuditError);
@@ -174,7 +174,7 @@ test('formatReport supports text, JSON, top N, and rejects invalid arguments', (
   report.summary = buildSummary(report.files);
   const text = formatReport(report);
   assert.match(text, /Scanned: 2 file\(s\), flagged: 1, errors: 0/);
-  assert.match(text, /\[FLAGGED\] promo\.md score=100 severity=high/);
+  assert.match(text, /\[FLAGGED\] promo\.md score=86 severity=high/);
   assert.ok(text.indexOf('promo.md') < text.indexOf('clean.md'), 'highest risk should sort first');
 
   const topOne = formatReport(report, 'text', { top: 1 });

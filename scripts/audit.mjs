@@ -108,14 +108,16 @@ export function parseCliArgs(argv = []) {
     else if (arg === '--recursive' || arg === '-r') args.recursive = true;
     else if (arg === '--include-hidden') args.includeHidden = true;
     else if (arg === '--strict') args.strict = true;
-    else if (arg === '--max-bytes' || arg === '--max-depth' || arg === '--threshold' || arg === '--top') {
+    else if (arg === '--max-bytes' || arg === '--max-depth' || arg === '--max-files'
+      || arg === '--threshold' || arg === '--top') {
       const raw = argv[++i];
-      const value = Number(raw);
-      if (raw === undefined || raw.trim() === '') {
+      if (raw === undefined || typeof raw !== 'string' || raw.trim() === '') {
         throw new AuditError(`Missing value for ${arg}`, 'INVALID_ARGUMENT');
       }
+      const value = Number(raw);
       if (arg === '--max-bytes') args.maxBytes = assertPositiveInteger(value, arg);
       else if (arg === '--max-depth') args.maxDepth = assertPositiveInteger(value, arg);
+      else if (arg === '--max-files') args.maxFiles = assertPositiveInteger(value, arg);
       else if (arg === '--top') args.top = assertPositiveInteger(value, arg);
       else args.threshold = assertThreshold(value, arg);
     } else if (arg.startsWith('-')) {
@@ -144,6 +146,7 @@ export async function runCli(
       includeHidden: args.includeHidden,
       maxBytes: args.maxBytes,
       maxDepth: args.maxDepth,
+      maxFiles: args.maxFiles,
       threshold: args.threshold,
     });
     io.stdout.write(formatReport(report, args.format, { top: args.top }));

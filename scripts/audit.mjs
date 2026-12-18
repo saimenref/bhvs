@@ -12,6 +12,7 @@ import {
   DEFAULT_OPTIONS,
   assertPositiveInteger,
   assertThreshold,
+  validateOptions,
 } from './lib/errors.mjs';
 import {
   analyzeDocument,
@@ -22,7 +23,7 @@ import {
   MAX_RISK_SCORE,
   SEVERITY_BANDS,
 } from './lib/analyzer.mjs';
-import { auditDirectory, collectMarkdownFiles } from './lib/files.mjs';
+import { auditDirectory, collectMarkdownEntries, collectMarkdownFiles } from './lib/files.mjs';
 import { buildSummary, formatReport } from './lib/report.mjs';
 import {
   DOMAIN_PATTERN,
@@ -65,6 +66,8 @@ export {
   formatReport,
   normalizeForScan,
   severityOf,
+  validateOptions,
+  collectMarkdownEntries,
 };
 
 const HELP_TEXT = [
@@ -74,6 +77,7 @@ const HELP_TEXT = [
   '  --include-hidden       Include dotfiles and dot-directories',
   '  --max-bytes <n>        Maximum bytes per file (default 1048576)',
   '  --max-depth <n>        Maximum recursion depth (default 8)',
+  '  --max-files <n>        Maximum files to collect (default 10000)',
   '  --threshold <0-100>    Flagging threshold (default 60)',
   '  --top <n>              Show only top N files in text report',
   '  --strict               Exit with code 2 if any file is flagged or fails to read',
@@ -91,6 +95,7 @@ export function parseCliArgs(argv = []) {
     includeHidden: false,
     maxBytes: DEFAULT_OPTIONS.maxBytes,
     maxDepth: DEFAULT_OPTIONS.maxDepth,
+    maxFiles: DEFAULT_OPTIONS.maxFiles,
     threshold: DEFAULT_OPTIONS.threshold,
     top: 0,
     strict: false,

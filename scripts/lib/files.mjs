@@ -205,14 +205,28 @@ export async function auditDirectory(root, options = {}) {
   for (const filePath of collected.files) {
     const rel = relativePath(resolvedRoot, filePath);
     try {
+      const info = await stat(filePath);
+      if (!info.isFile()) {
+        errors.push(makeError(rel, FILE_ERROR_CODES.ACCESS_DENIED, 'Not a regular file'));
+        continue;
+      }
+      if (info.size > opts.maxBytes) {
+        errors.push(makeError(
+          rel,
+          FILE_ERROR_CODES.FILE_TOO_LARGE,
+          `File exceeds maxBytes (${info.size} > ${opts.maxBytes})`,
+        ));
+        continue;
+      }
       const raw = await readFile(filePath, 'utf8');
-      results.push(analyzeDocument(raw, relative, opts));
+      results.push(analyzeDocument(raw, rel, opts));
     } catch (error) {
-      errors.push({
-        file: relative,
-        code: error instanceof AuditError ? error.code : 'READ_ERROR',
-        message: error instanceof Error ? error.message : String(error),
-      });
+      errors.push(makeError(
+        rel,
+        fsErrorCode(error),
+        `Cannot read file: ${rel}`,
+        error,
+      ));
     }
   }
 

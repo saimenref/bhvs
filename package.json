@@ -1,11 +1,22 @@
 {
-  "name": "bhvs-corpus-auditor",
+  "name": "md-hygiene-audit",
   "version": "1.0.0",
-  "private": true,
+  "description": "Zero-dependency Markdown hygiene CLI for detecting SEO spam, obfuscated URLs, and promotional clutter.",
+  "keywords": [
+    "markdown",
+    "hygiene",
+    "seo-spam",
+    "audit",
+    "cli",
+    "zero-dependency"
+  ],
+  "license": "MIT",
   "type": "module",
-  "description": "Zero-dependency Markdown corpus risk auditor with obfuscation-resistant normalization",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.6.0"
+  },
+  "bin": {
+    "md-hygiene-audit": "./scripts/audit.mjs"
   },
   "scripts": {
     "test": "node --test",

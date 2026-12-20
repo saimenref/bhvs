@@ -19,17 +19,23 @@
     "md-hygiene-audit": "./scripts/audit.mjs"
   },
   "scripts": {
-    "test": "node --test",
-    "audit": "node src/cli.mjs --dir .",
-    "audit:json": "node src/cli.mjs --dir . --json"
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "test:coverage": "node --test --experimental-test-coverage \"test/**/*.test.mjs\"",
+    "audit": "node scripts/audit.mjs --strict",
+    "audit:json": "node scripts/audit.mjs --json",
+    "audit:fixtures": "node scripts/audit.mjs fixtures"
   },
   "exports": {
-    ".": "./src/audit.mjs",
-    "./cli": "./src/cli.mjs"
+    ".": "./scripts/audit.mjs",
+    "./cli": "./scripts/audit.mjs",
+    "./text": "./scripts/lib/text.mjs",
+    "./analyzer": "./scripts/lib/analyzer.mjs",
+    "./report": "./scripts/lib/report.mjs"
   },
   "files": [
-    "src",
+    "scripts",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "LICENSE"
   ]
 }

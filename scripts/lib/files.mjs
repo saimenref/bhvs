@@ -138,6 +138,7 @@ export async function collectMarkdownEntries(root, options = {}) {
 
       if (info.isSymbolicLink()) continue;
       if (!opts.includeHidden && isHidden(entry.name)) continue;
+      if (entry.name === '.git' || entry.name === 'node_modules') continue;
 
       if (info.isDirectory()) {
         if (ALWAYS_SKIP_DIRS.has(entry.name)) continue;

@@ -31,7 +31,7 @@ const HIGH_RISK_TLDS = new Set(['cc', 'vip', 'top', 'xyz', 'icu', 'win', 'bet'])
 
 const ZERO_WIDTH_RE = /[\u200B-\u200D\uFEFF\u00AD]/g;
 const MARK_RE = /\p{M}/gu;
-const URL_RE = /https?:\/\/[^\s<>"')\]]+/gi;
+const URL_RE = /https?:\/\/[^\s<>"')\]]+|[a-z][a-z0-9+.-]*:\/\/[^\s<>"')\]]+/gi;
 const MARKDOWN_LINK_RE = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 const IMAGE_RE = /!\[[^\]]*\]\([^)]*\)/g;
 const HEADING_RE = /^#{1,6}\s+\S/mg;

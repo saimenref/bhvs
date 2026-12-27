@@ -103,7 +103,9 @@ export function extractLinks(text) {
     urls.add(match[0].replace(/[.,;:!?]+$/, ''));
   }
   for (const match of normalized.matchAll(MARKDOWN_LINK_RE)) {
-    if (/^[a-z][a-z0-9+.-]*:/i.test(match[1])) {
+    // http(s) URLs are already collected (lowercased) by the URL_RE pass;
+    // this pass preserves original case for other explicit URL schemes.
+    if (/^[a-z][a-z0-9+.-]*:/i.test(match[1]) && !/^https?:\/\//i.test(match[1])) {
       urls.add(match[1]);
     }
   }
